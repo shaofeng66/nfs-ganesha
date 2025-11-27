@@ -35,5 +35,6 @@ set(USE_FSAL_SAUNAFS OFF)
 set(_MSPAC_SUPPORT OFF)
 set(USE_9P OFF)
 set(USE_DBUS OFF)
+set(USE_MONITORING OFF)
 
 message(STATUS "Building vfs_only_no_dbus configuration")
