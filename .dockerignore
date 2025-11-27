@@ -1,0 +1,43 @@
+# Git files
+.git
+.gitignore
+.gitmodules
+
+# Build artifacts
+build/
+build_*/
+*.o
+*.a
+*.so
+*.lo
+*.la
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+Makefile
+*.cmake
+!CMakeLists.txt
+!**/cmake/**/*.cmake
+!src/cmake/**/*.cmake
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Documentation
+*.md
+README*
+CONTRIBUTING*
+LICENSE*
+
+# CI/CD
+.travis.yml
+.github/
+
+# Test files
+test/
+tests/
+gtest/

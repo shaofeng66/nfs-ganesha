@@ -1,0 +1,92 @@
+# Multi-stage build - Minimal version without DBUS
+FROM vdm-registry.cn-hangzhou.cr.aliyuncs.com/udm-dev/rockylinux:9.5 AS builder
+
+LABEL description="Build stage for NFS-Ganesha - No DBUS"
+
+# Enable EPEL and CRB repositories, then install build dependencies
+RUN dnf install -y epel-release && \
+    dnf config-manager --set-enabled crb && \
+    dnf install -y \
+    cmake \
+    gcc \
+    gcc-c++ \
+    git \
+    make \
+    bison \
+    flex \
+    pkgconfig \
+    userspace-rcu-devel \
+    krb5-devel \
+    libnsl2-devel \
+    libcap-devel \
+    libblkid-devel \
+    libuuid-devel \
+    libattr-devel \
+    libnfsidmap-devel \
+    libacl-devel \
+    && dnf clean all
+
+# Set working directory
+WORKDIR /build
+
+# Copy source code
+COPY . /build/nfs-ganesha
+
+# Initialize submodule for libntirpc
+WORKDIR /build/nfs-ganesha
+RUN git submodule update --init --recursive || true
+
+# Build with vfs_only_no_dbus configuration
+RUN mkdir -p /build/build_dir && \
+    cd /build/build_dir && \
+    cmake -DCMAKE_BUILD_TYPE=Release \
+          -DBUILD_CONFIG=vfs_only_no_dbus \
+          -DCMAKE_INSTALL_PREFIX=/usr \
+          /build/nfs-ganesha/src && \
+    make -j$(nproc) && \
+    make install DESTDIR=/build/install
+
+# Runtime stage - minimal without DBUS
+FROM vdm-registry.cn-hangzhou.cr.aliyuncs.com/udm-dev/rockylinux:9.5
+
+LABEL maintainer="HHY VDM Team"
+LABEL description="NFS-Ganesha Server with VFS FSAL only - No DBUS (Minimal)"
+
+# Install only runtime dependencies (no DBUS)
+RUN dnf install -y \
+    userspace-rcu \
+    krb5-libs \
+    libnsl2 \
+    libcap \
+    libblkid \
+    libuuid \
+    libattr \
+    libnfsidmap \
+    nfs-utils \
+    rpcbind \
+    && dnf clean all
+
+# Copy built binaries from builder stage
+COPY --from=builder /build/install/usr /usr
+
+COPY ganesha.conf /etc/ganesha/ganesha.conf
+
+# Copy entrypoint script
+COPY docker-entrypoint.sh /usr/local/bin/
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+
+# Create necessary directories
+RUN mkdir -p /var/log/ganesha \
+             /var/run/ganesha \
+             /etc/ganesha
+
+# Expose NFS ports
+# 2049: NFS
+# 111: portmapper
+# 875: rquota
+# 662: statd
+EXPOSE 2049 111 875 662
+
+# Set entrypoint
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
+CMD []
